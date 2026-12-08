@@ -1,0 +1,16 @@
+{
+  "name": "curator-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tools/*.test.mjs",
+    "check": "node tools/check.mjs && npm test",
+    "build": "node tools/build.mjs",
+    "preview": "node tools/serve.mjs",
+    "test:browser": "node tools/browser-smoke.mjs"
+  },
+  "dependencies": { "babylonjs": "9.38.1" },
+  "devDependencies": { "playwright": "1.56.1" },
+  "engines": { "node": ">=22" }
+}

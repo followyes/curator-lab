@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "room": { "width": 10, "depth": 14, "height": 3.4 },
+  "camera": { "spawn": [0, 1.65, -4.8], "target": [0, 1.65, 0], "speed": 0.7 },
+  "curatorSlot": { "position": [0, 0, 0], "model": "assets/models/curator.glb" }
+}

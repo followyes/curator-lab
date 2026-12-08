@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {serve} from './serve.mjs';
+const server=await serve();
+let browser;
+try{
+  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:1366,height:850}});
+  const errors=[],external=[];
+  page.on('pageerror',error=>errors.push(String(error)));
+  page.on('request',req=>{if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==new URL(server.url).origin)external.push(req.url());});
+  await page.goto(server.url);
+  await page.waitForSelector('#status[data-state=ready]',{timeout:50000});
+  assert.equal(await page.locator('#engine-version').textContent(),'9.38.1');
+  assert.equal(await page.locator('#overlay').isVisible(),false);
+  assert.equal(await page.locator('#reset-camera').isEnabled(),true);
+  await page.waitForFunction(()=>document.querySelector('#position').textContent.includes('/'));
+  const position=async()=> (await page.locator('#position').textContent()).split('/').map(Number);
+  await page.waitForTimeout(500);
+  const before=await position();
+  await page.locator('#scene').focus();
+  await page.keyboard.down('w');await page.waitForTimeout(700);await page.keyboard.up('w');await page.waitForTimeout(450);
+  const moved=await position();assert.ok(moved[2]>before[2]+.12,`Camera did not move: ${before} -> ${moved}`);
+  await page.locator('#reset-camera').click();await page.waitForTimeout(600);
+  const reset=await position();assert.ok(Math.abs(reset[0])<.15&&Math.abs(reset[2]+4.8)<.2,`Reset: ${reset}`);
+  assert.ok(reset[1]>1.35&&reset[1]<1.9,`Floor/camera height: ${reset}`);
+  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Horizontal overflow');
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  await page.close();
+  const failure=await browser.newPage();
+  await failure.route('**/vendor/babylon.js',route=>route.fulfill({status:404,body:''}));
+  await failure.goto(server.url);await failure.waitForSelector('#status[data-state=error]',{timeout:25000});
+  assert.ok(await failure.locator('#retry').isVisible());assert.ok(await failure.locator('#reset-camera').isDisabled());
+  await failure.close();
+  console.log('PASS: real Chromium + Babylon.js (software WebGL), scene ready, keyboard movement, reset, floor height, responsive layout, local requests, missing-engine error.');
+}finally{await browser?.close();await server.close();}

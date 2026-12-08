@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {validateConfig} from '../src/config.js';
+import {createRuntime} from '../src/runtime.js';
+const baseline=JSON.parse(await readFile(new URL('../data/lab-config.json',import.meta.url),'utf8'));
+const clone=()=>structuredClone(baseline);
+test('valid config; immutable vector copies',()=>{const c=clone();const result=validateConfig(c);c.camera.spawn[0]=100;assert.equal(result.camera.spawn[0],0);assert.ok(Object.isFrozen(result.camera.spawn));});
+test('reject version mismatch',()=>{const c=clone();c.schemaVersion=2;assert.throws(()=>validateConfig(c),/schematu/);});
+test('reject undersized room',()=>{const c=clone();c.room.width=2;assert.throws(()=>validateConfig(c),/wymiary/);});
+test('reject spawn outside room',()=>{const c=clone();c.camera.spawn=[100,1.65,0];assert.throws(()=>validateConfig(c),/kamera/);});
+test('reject impossible camera target',()=>{const c=clone();c.camera.target=[...c.camera.spawn];assert.throws(()=>validateConfig(c),/kamera/);});
+test('reject negative speed',()=>{const c=clone();c.camera.speed=-1;assert.throws(()=>validateConfig(c),/kamera/);});
+test('reject remote or traversing model paths',()=>{for(const path of ['https://example.com/robot.glb','assets/models/../robot.glb','assets/models/robot.blend']){const c=clone();c.curatorSlot.model=path;assert.throws(()=>validateConfig(c),/slot/);}});
+test('reject invalid curator position',()=>{const c=clone();c.curatorSlot.position=[0,5,0];assert.throws(()=>validateConfig(c),/slot/);});
+test('unsupported WebGL rejects before constructing engine',()=>{let called=0;class Engine{static isSupported(){return false;}constructor(){called++;}}assert.throws(()=>createRuntime({Engine},null,baseline,{}),/WebGL/);assert.equal(called,0);});
